@@ -10,9 +10,7 @@ def generate_launch_description():
     package_name = 'bio_transport'
     dsr_bringup2_dir = get_package_share_directory('dsr_bringup2')
     
-    # =========================================================
-    # 1. 런치 인자 설정 (터미널에서 변경 가능하도록)
-    # =========================================================
+
     # 기본 모드: real
     mode_arg = DeclareLaunchArgument('mode', default_value='virtual')
     host_arg = DeclareLaunchArgument('host', default_value='127.0.0.1')
@@ -20,7 +18,6 @@ def generate_launch_description():
     # mode_arg = DeclareLaunchArgument('mode', default_value='real')
     # host_arg = DeclareLaunchArgument('host', default_value='192.168.1.100')
                        
-    # [중요] 아까 테스트 성공했던 파라미터를 여기서도 쓸 수 있게 추가
     dry_run_arg = DeclareLaunchArgument(
         'dry_run', 
         default_value='False', 
@@ -32,11 +29,9 @@ def generate_launch_description():
         description='Set to True to skip sensor check in virtual mode'
     )
 
-    # =========================================================
-    # 2. 노드 실행 정의
-    # =========================================================
+    # 노드 실행 정의
     
-    # (A) 두산 로봇 에뮬레이터/RViz 실행
+    # 두산 로봇 에뮬레이터/RViz 실행
     dsr_simulator = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(dsr_bringup2_dir, 'launch', 'dsr_bringup2_rviz.launch.py')
@@ -49,8 +44,7 @@ def generate_launch_description():
         }.items()
     )
 
-    # (B) 로봇 제어 서버 (bio_sub) - 15초 후 실행
-    # [수정] parameters 옵션을 통해 dry_run/skip_probe 값을 전달
+
     sub_node = TimerAction(
         period=15.0,
         actions=[Node(
@@ -65,7 +59,7 @@ def generate_launch_description():
         )]
     )
 
-    # (C) 메인 오케스트레이터 (bio_main) - 18초 후 실행
+    # 메인 오케스트레이터 (bio_main) - 18초 후 실행
     main_node = TimerAction(
         period=18.0,
         actions=[Node(
@@ -76,7 +70,7 @@ def generate_launch_description():
         )]
     )
 
-    # (D) UI 노드 (bio_ui) - 20초 후 실행
+    # UI 노드 (bio_ui) - 20초 후 실행
     ui_node = TimerAction(
         period=20.0,
         actions=[Node(

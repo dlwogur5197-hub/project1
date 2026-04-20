@@ -1,23 +1,3 @@
-# main_integrated v2.303 2026-01-25
-# ✅ FIX (2026-01-24)
-# - [버그수정] TUBE 성공인데도 항상 실패로 떨어지던 인덴트/흐름 오류 수정
-# - [개선] call_robot / call_tube_transport에서 Action status(정수)까지 확인하여 "진짜 성공"만 success=True 처리
-#          (GoalStatus import 없이 숫자 상수로 처리: 4=SUCCEEDED)
-#
-# ✅ MOD v2.302 (2026-01-25)
-# - (기능추가) /bio_emergency(Bool) 퍼블리셔 추가: EMERGENCY 시 cancel보다 먼저 "즉시 정지 트리거" 브로드캐스트
-# - (버그수정) call_robot / call_tube_transport에서 goal 거절(accepted=False) 시 active goal handle 정리 누락 수정
-# - (유지) 기존 EMERGENCY 문자열 포맷/즉시 처리(락 대기 없이) 유지
-#
-# ✅ MOD v2.303 (2026-01-25)
-# - (버그방지) ActionClient 이름을 절대 경로로 통일:
-#   - "robot_action" -> "/robot_action"
-#   - "tube_transport" -> "/tube_transport"
-#   (namespace가 바뀌어도 절대 꼬이지 않도록)
-#
-# [중요]
-# - 기존 코드 변경은 전부 "주석처리" 후, 바로 아래에 대체 코드를 추가했습니다.
-# - 변경 구간은 [MOD v2.303] START/END로 감쌌습니다.
 
 from __future__ import annotations
 
@@ -29,7 +9,7 @@ from rclpy.action import ActionServer, ActionClient, GoalResponse, CancelRespons
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy, DurabilityPolicy
-from std_msgs.msg import Bool  # ✅ /bio_emergency publish용
+from std_msgs.msg import Bool  # bio_emergency publish용
 
 try:
     from bio_transport_interfaces.action import BioCommand, RobotMove, TubeTransport
@@ -74,41 +54,20 @@ ACTION_QOS = QoSProfile(
     depth=5,
 )
 
-# ✅ FIX: GoalStatus import 없이도 status 비교 가능하도록 상수로 정의
-# action_msgs/msg/GoalStatus.STATUS_SUCCEEDED == 4
+
 STATUS_SUCCEEDED = 4
 STATUS_ABORTED = 6
 STATUS_CANCELED = 5
 
-# =========================
-# [ADDED: EMERGENCY format] START
-# =========================
 # UI -> main: "EMERGENCY,STOP,NONE,NONE"
 EMERGENCY_CMD0 = "EMERGENCY"
 EMERGENCY_STOP = "STOP"
-# =========================
-# [ADDED: EMERGENCY format] END
-# =========================
 
 
-# =========================
+
 # TUBE 명령 파싱
-# =========================
 def parse_command(cmd: str):
-    """
-    UI -> main으로 들어오는 1줄 명령을 절대좌표(pick_posx/place_posx)로 변환한다.
-
-    입력 예)
-    - "TUBE,IN,NONE,A-2-1"
-    - "TUBE,OUT,A-2-1,NONE"
-    - "TUBE,MOVE,A-2-1,A-2-3"
-    - "TUBE,WASTE,A-2-1,NONE"
-
-    반환)
-    - (cmd_type, mode, pick_pose6, place_pose6)
-    """
-
-    ORIGIN_POINT = [367.32, 6.58, 422.710, 103.18, 179.97, 103.14]  # (참고용)
+    # UI -> main으로 들어오는 1줄 명령을 절대좌표로 변환.
 
     A_OUT_1 = [300.11, -24.86, 421.12, 120.22, -179.78, 120.22]
     A_OUT_2 = [300.98, 13.85, 420.48, 156.15, -179.77, 155.93]
@@ -222,7 +181,7 @@ def parse_command(cmd: str):
 
     if (src_letter != dst_letter) or (str(src_no) != str(dst_no)):
         raise ValueError(
-            f"MOVE는 같은 rack_id 내에서만 지원합니다. (src={src_str}, dst={dst_str})"
+            f"MOVE는 같은 rack_id 내에서만 지원. (src={src_str}, dst={dst_str})"
         )
 
     pick_pose = RACK_OUT_POINTS[src_letter][src_slot]
@@ -236,10 +195,8 @@ class MainIntegrated(Node):
         self.callback_group = ReentrantCallbackGroup()
         self._robot_lock = asyncio.Lock()
 
-        # ===== [MOD v2.302] START =====
         # EMERGENCY 즉시 정지 트리거 토픽(/bio_emergency) 퍼블리셔
         self._pub_emg = self.create_publisher(Bool, "/bio_emergency", 10)
-        # ===== [MOD v2.302] END =====
 
         # Rack server
         self._rack_server = ActionServer(
@@ -258,11 +215,6 @@ class MainIntegrated(Node):
         )
 
         # Rack client -> /robot_action
-        # ===== [MOD v2.303] START =====
-        # (원본) 상대 이름이라 main namespace가 붙으면 /robot_action 서버를 못 찾을 수 있습니다.
-        # self.robot_client = ActionClient(self, RobotMove, "robot_action", ...)
-        #
-        # (수정) 절대 이름으로 통일합니다.
         self.robot_client = ActionClient(
             self,
             RobotMove,
@@ -274,7 +226,6 @@ class MainIntegrated(Node):
             feedback_sub_qos_profile=ACTION_QOS,
             status_sub_qos_profile=ACTION_QOS,
         )
-        # ===== [MOD v2.303] END =====
 
         # Tube server (UI -> main)
         self._tube_server = ActionServer(
@@ -293,11 +244,6 @@ class MainIntegrated(Node):
         )
 
         # Tube client (main -> robot)
-        # ===== [MOD v2.303] START =====
-        # (원본) 상대 이름이라 main namespace가 붙으면 /tube_transport 서버를 못 찾을 수 있습니다.
-        # self.tube_client = ActionClient(self, TubeTransport, "tube_transport", ...)
-        #
-        # (수정) 절대 이름으로 통일합니다.
         self.tube_client = ActionClient(
             self,
             TubeTransport,
@@ -309,23 +255,17 @@ class MainIntegrated(Node):
             feedback_sub_qos_profile=ACTION_QOS,
             status_sub_qos_profile=ACTION_QOS,
         )
-        # ===== [MOD v2.303] END =====
 
-        # =========================
-        # [ADDED: active goal handles for emergency cancel] START
-        # =========================
         self._active_robot_goal_handle = None  # RobotMove goal handle
         self._active_tube_goal_handle = None   # TubeTransport goal handle
         self._active_gh_lock = asyncio.Lock()  # handle 보호용
-        # =========================
-        # [ADDED: active goal handles for emergency cancel] END
-        # =========================
 
-        self.get_logger().info("🧠 [Integrated] main_integrated ready (Rack+Tube).")
+
+        self.get_logger().info("[Integrated] main_integrated ready (Rack+Tube).")
 
     # ---------------- Rack ----------------
     def rack_goal_callback(self, goal_request: BioCommand.Goal):
-        self.get_logger().info(f"📩 [Rack] Goal: {getattr(goal_request, 'command', '')}")
+        self.get_logger().info(f"[Rack] Goal: {getattr(goal_request, 'command', '')}")
         return GoalResponse.ACCEPT
 
     def _make_rack_pull_return_cmd(self, raw_cmd: str):
@@ -352,7 +292,7 @@ class MainIntegrated(Node):
         return pull_cmd, return_cmd
 
     def rack_cancel_callback(self, goal_handle):
-        self.get_logger().warn("🛑 [Rack] Cancel")
+        self.get_logger().warn("[Rack] Cancel")
         return CancelResponse.ACCEPT
 
     async def handle_rack_command(self, goal_handle):
@@ -398,17 +338,17 @@ class MainIntegrated(Node):
 
     # ---------------- Tube ----------------
     def tube_goal_callback(self, goal_request: BioCommand.Goal):
-        self.get_logger().info(f"📩 [Tube] Goal: {getattr(goal_request, 'command', '')}")
+        self.get_logger().info(f"[Tube] Goal: {getattr(goal_request, 'command', '')}")
         return GoalResponse.ACCEPT
 
     def tube_cancel_callback(self, goal_handle):
-        self.get_logger().warn("🛑 [Tube] Cancel")
+        self.get_logger().warn("[Tube] Cancel")
         return CancelResponse.ACCEPT
 
     async def call_robot(self, cmd_str: str):
         cmd_str = str(cmd_str).strip()
         if not cmd_str:
-            return False, "robot_action으로 보낼 cmd가 비어 있습니다."
+            return False, "robot_action으로 보낼 cmd가 없음"
 
         if not self.robot_client.wait_for_server(timeout_sec=2.0):
             return False, "하위 로봇 Action(/robot_action) 서버 연결 실패"
@@ -459,7 +399,7 @@ class MainIntegrated(Node):
 
     async def handle_ui_command(self, goal_handle):
         raw_cmd = str(goal_handle.request.command).strip()
-        self.get_logger().info(f"📥 명령 실행 시작: {raw_cmd}")
+        self.get_logger().info(f"명령 실행 시작: {raw_cmd}")
 
         # EMERGENCY 즉시 처리 (락 대기 없이)
         try:
@@ -585,7 +525,7 @@ class MainIntegrated(Node):
                 pct = progress * 100.0 if progress <= 1.0 else progress
                 pct = max(0.0, min(100.0, pct))
 
-                msg = f"🟡 [TubeFeedback] {stage} ({pct:.0f}%) {detail}".strip()
+                msg = f"[TubeFeedback] {stage} ({pct:.0f}%) {detail}".strip()
                 ui_goal_handle.publish_feedback(BioCommand.Feedback(status=msg))
             except Exception:
                 pass
@@ -657,13 +597,13 @@ class MainIntegrated(Node):
             except Exception:
                 pass
 
-        _ui_fb("🛑 EMERGENCY: broadcasting /bio_emergency ...")
+        _ui_fb("EMERGENCY: broadcasting /bio_emergency ...")
         try:
             self._pub_emg.publish(Bool(data=True))
         except Exception:
             pass
 
-        _ui_fb("🛑 EMERGENCY: canceling active goals...")
+        _ui_fb("EMERGENCY: canceling active goals...")
 
         async with self._active_gh_lock:
             robot_gh = self._active_robot_goal_handle
@@ -681,14 +621,14 @@ class MainIntegrated(Node):
         except Exception:
             pass
 
-        _ui_fb("🛑 EMERGENCY: canceled. requesting HOME...")
+        _ui_fb("EMERGENCY: canceled. requesting HOME...")
 
         ok_home, msg_home = await self.call_robot("HOME")
         if ok_home:
-            _ui_fb("✅ EMERGENCY: HOME done")
+            _ui_fb("EMERGENCY: HOME done")
             return True, "EMERGENCY: broadcast + cancel + HOME done"
         else:
-            _ui_fb(f"⚠️ EMERGENCY: HOME failed ({msg_home})")
+            _ui_fb(f"EMERGENCY: HOME failed ({msg_home})")
             return False, f"EMERGENCY: broadcast + cancel, but HOME failed: {msg_home}"
 
 

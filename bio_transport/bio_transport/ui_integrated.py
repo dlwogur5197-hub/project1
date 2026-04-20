@@ -1,24 +1,3 @@
-# ui_integrated v2.711 2026-01-25
-# [수정 사항]
-# 1. 초기 재고 커스텀 설정
-#    - A-2 렉: 1, 3번 튜브 보유
-#    - B-1 렉: 1, 2번 튜브 보유
-# 2. 버튼 클릭 시 재고 상태 경고창, 작업 중 점등(Blinking), 동기화 로직 유지
-#
-# =========================
-# [ADDED: EMERGENCY STOP / HOME] START (2026-01-25)
-# - UI에 "긴급정지(EMERGENCY STOP)" 버튼 추가
-# - UI에 "홈 복귀(HOME)" 버튼 추가
-# - 전송 포맷(최소 수정):
-#   - "EMERGENCY,STOP,NONE,NONE"
-#   - "HOME,NONE,NONE,NONE"
-# - 전송 경로:
-#   - /tube_main_control (BioCommand)로 전송 (기존 send_tube_command_line 재사용)
-# - BusyPopup(기존 팝업)를 재사용해 "긴급정지 요청/홈 복귀 요청" 즉시 표시
-# =========================
-# [ADDED: EMERGENCY STOP / HOME] END (2026-01-25)
-
-
 import sys
 import os
 import re
@@ -56,9 +35,7 @@ except ImportError:  # pragma: no cover
 
 
 
-# =========================
 # QoS
-# =========================
 ACTION_QOS = QoSProfile(
    reliability=ReliabilityPolicy.RELIABLE,
    durability=DurabilityPolicy.VOLATILE,
@@ -67,9 +44,7 @@ ACTION_QOS = QoSProfile(
 )
 
 
-# ========================================================
-# [스타일시트]
-# ========================================================
+# 스타일시트
 STYLE_SHEET = """QWidget { font-family: "Segoe UI", "Malgun Gothic", sans-serif; color: #000000; }
 QMainWindow { background-color: #F1F5F9; }
 
@@ -220,9 +195,7 @@ class UiActionClientNode(Node):
        )
 
 
-   # -------------------------
    # Rack (BioCommand)
-   # -------------------------
    def send_rack_command(self, cmd_type: str, src: str, dest: str) -> bool:
        cmd_type = (cmd_type or "").strip().upper()
        src = (src or "NONE").strip()
@@ -239,7 +212,7 @@ class UiActionClientNode(Node):
        goal.command = final_cmd
 
 
-       self.ui.log_t2(f"📤 [Action] 전송: {final_cmd}")
+       self.ui.log_t2(f"[Action] 전송: {final_cmd}")
        fut = self.client.send_goal_async(goal, feedback_callback=self._on_rack_feedback)
        fut.add_done_callback(self._on_rack_goal_response)
        return True
@@ -284,9 +257,7 @@ class UiActionClientNode(Node):
        self.ui.on_rack_action_result(ok, msg)
 
 
-   # -------------------------
    # Tube (BioCommand)
-   # -------------------------
    def send_tube_command_line(self, line: str) -> bool:
        if not self.tube_client.wait_for_server(timeout_sec=5.0):
            self.ui.log_t1("❌ [Tube] /tube_main_control 서버 연결 실패")
@@ -309,19 +280,13 @@ class UiActionClientNode(Node):
            if st:
                self.ui.log_t1(f"🟡 [TubeFeedback] {st}")
 
-               # =========================
-               # [ADDED: EMERGENCY STOP / HOME] START (2026-01-25)
-               # - 긴급정지/홈 복귀 관련 피드백이 오면 같은 팝업창 텍스트를 갱신
-               # =========================
                try:
                    s_u = str(st).upper()
                    if ("EMERGENCY" in s_u) or (s_u.startswith("HOME")) or ("HOME" in s_u):
-                       # BusyPopup 재사용(요청대로)
+                       # BusyPopup 재사용
                        self.ui.show_busy_popup(str(st))
                except Exception:
                    pass
-               # =========================
-               # [ADDED: EMERGENCY STOP / HOME] END (2026-01-25)
 
        except Exception:
            pass
@@ -370,7 +335,7 @@ class BusyPopup(QDialog):
        v = QVBoxLayout(self)
        v.setContentsMargins(16, 16, 16, 16)
        v.setSpacing(12)
-       self.lbl = QLabel("작동 중입니다.", self)
+       self.lbl = QLabel("작동 중", self)
        self.lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
        self.lbl.setWordWrap(True)
        self.lbl.setStyleSheet("font-size: 16px; font-weight: bold; color: #d32f2f;")
@@ -413,9 +378,7 @@ class BioBankApp(QMainWindow):
        self.blocked_prefix = []
 
 
-       # ====================================================
-       # [재고(Inventory) 초기 설정]
-       # ====================================================
+       # 재고(Inventory)
        self.inventory = set()
 
 
@@ -423,17 +386,15 @@ class BioBankApp(QMainWindow):
        self.inventory.add("A-2")      # 렉 존재
        self.inventory.add("A-2-1")    # 튜브 1
        self.inventory.add("A-2-3")    # 튜브 3
-       # A-2-2, A-2-4는 추가 안 함 (비어있음)
 
 
        # 2. B-1 렉: 1번, 2번 튜브
        self.inventory.add("B-1")      # 렉 존재
        self.inventory.add("B-1-1")    # 튜브 1
        self.inventory.add("B-1-2")    # 튜브 2
-       # B-1-3, B-1-4는 추가 안 함 (비어있음)
 
 
-       # 3. (옵션) C, D열은 가득 찬 상태로 유지 (화면 구성용)
+       # 3. C, D열은 가득 찬 상태로 유지
        for prefix in ["C", "D"]:
            for r in range(1, 4):
                rack = f"{prefix}-{r}"
@@ -447,7 +408,6 @@ class BioBankApp(QMainWindow):
                self.inventory.add(f"{rack}-{t}")
 
 
-       # ====================================================
 
 
        self.widget_map = {}
@@ -486,17 +446,13 @@ class BioBankApp(QMainWindow):
        self._busy_reason = ""
        self._busy_popup = BusyPopup(self)
 
-       # =========================
-       # [ADDED: EMERGENCY STOP / HOME] START (2026-01-25)
-       # - UI 커맨드 상수(요청 포맷)
-       # =========================
+       # - UI 커맨드 상수
        self.CMD_EMERGENCY_STOP = "EMERGENCY,STOP,NONE,NONE"
        self.CMD_HOME = "HOME,NONE,NONE,NONE"
-       # =========================
-       # [ADDED: EMERGENCY STOP / HOME] END (2026-01-25)
 
 
-   # --- Blinking Logic ---
+
+   # Blinking Logic
    def _handle_blink(self):
        self.blink_state_on = not self.blink_state_on
        for item_id in self.blinking_items:
@@ -538,11 +494,6 @@ class BioBankApp(QMainWindow):
            self.update_button_style(item)
 
 
-   # ---------------------
-
-
-   # ---------------------
-
 
    def set_ros_node(self, ros_node):
        self.ros_node = ros_node
@@ -557,8 +508,7 @@ class BioBankApp(QMainWindow):
 
 
    def show_busy_popup(self, extra: str = ""):
-       # 팝업을 띄우되, 뒷배경(버튼)이 보이도록 모달리스로 하거나
-       # 깜빡임을 확인하기 위해 팝업을 안 띄울 수도 있음.
+
        detail = self._busy_reason or "알 수 없음"
        msg = "작동 중입니다.\n\n현재 작업: " + detail
        if extra:
@@ -586,12 +536,12 @@ class BioBankApp(QMainWindow):
 
 
        if success:
-           self.log_t2(f"✅ [Result] 성공: {message}")
+           self.log_t2(f"[Result] 성공: {message}")
            if self._pending_rack_change is not None:
                mode, sel_list, dest_list = self._pending_rack_change
                self.process_inventory_change(mode, sel_list, dest_list)
        else:
-           self.log_t2(f"❌ [Result] 실패: {message}")
+           self.log_t2(f"[Result] 실패: {message}")
 
 
        self._rack_job_running = False
@@ -632,7 +582,7 @@ class BioBankApp(QMainWindow):
        if self._tube_job_running:
            return
        if not self._tube_job_queue:
-           self.log_t1("✅ [Tube] 모든 작업 완료")
+           self.log_t1("[Tube] 모든 작업 완료")
            return
 
 
@@ -647,9 +597,9 @@ class BioBankApp(QMainWindow):
        self.start_blinking(targets)
 
 
-       self.log_t1(f"📤 [Tube] 전송: {line}")
+       self.log_t1(f"[Tube] 전송: {line}")
        if self.ros_node is None:
-           self.log_t1("❌ [Tube] ROS 노드 미연동")
+           self.log_t1("[Tube] ROS 노드 미연동")
            self._tube_job_running = False
            self.stop_blinking()
            return
@@ -659,7 +609,7 @@ class BioBankApp(QMainWindow):
        if not ok:
            self._tube_job_running = False
            self.stop_blinking()
-           self.log_t1("❌ [Tube] tube_main_control 서버 연결 실패")
+           self.log_t1("[Tube] tube_main_control 서버 연결 실패")
 
 
    def log_t1(self, msg):
@@ -685,7 +635,6 @@ class BioBankApp(QMainWindow):
            return
        btn, mode = self.widget_map[item_id]
       
-       # 블링크 중이면 스타일 업데이트 건너뜀 (타이머가 제어함)
        if item_id in self.blinking_items:
            return
 
@@ -697,13 +646,11 @@ class BioBankApp(QMainWindow):
 
 
    def process_inventory_change(self, mode_id, src_list, dest_list):
-       # [수정] 렉 이동/출고 시 내부 튜브 동기화 로직 추가
       
        # 1. 튜브/렉 자체 인벤토리 처리
        if mode_id == 1:  # 입고
            for item in dest_list:
                self.inventory.add(item)
-               # [추가] 렉 입고 시 내부 튜브도 채워진 상태로 반영 (튜브 탭 동기화)
                if len(item.split('-')) == 2:  # 예: "A-1"
                    for i in range(1, 5):
                        tube_id = f"{item}-{i}"
@@ -715,8 +662,8 @@ class BioBankApp(QMainWindow):
        elif mode_id in (2, 4):  # 출고/폐기
            for item in src_list:
                self.inventory.discard(item)
-               # [동기화] 렉 출고 시 내부 튜브 제거
-               if len(item.split('-')) == 2: # 렉인 경우 (예: A-1)
+               # 렉 출고 시 내부 튜브 제거
+               if len(item.split('-')) == 2: # 렉인 경우
                    for i in range(1, 5):
                        tube_id = f"{item}-{i}"
                        self.inventory.discard(tube_id)
@@ -731,7 +678,7 @@ class BioBankApp(QMainWindow):
            self.inventory.discard(src_item)
            self.inventory.add(dst_item)
           
-           # [동기화] 렉 이동 시 내부 튜브 이동
+           # 렉 이동 시 내부 튜브 이동
            if len(src_item.split('-')) == 2: # 렉인 경우
                for i in range(1, 5):
                    old_tube = f"{src_item}-{i}"
@@ -786,59 +733,47 @@ class BioBankApp(QMainWindow):
        self.le_t2_dest.setText(", ".join(sorted(self.t2_dest_items)))
 
 
-   # =========================
-   # [ADDED: EMERGENCY STOP / HOME] START (2026-01-25)
-   # =========================
    def on_emergency_stop_clicked(self):
-       """
-       UI -> main 으로 EMERGENCY STOP 1줄 명령 전송
-       포맷: "EMERGENCY,STOP,NONE,NONE"
-       """
+
        if self.ros_node is None:
-           self.log_t1("❌ [EMERGENCY] ROS 노드 미연동")
+           self.log_t1("[EMERGENCY] ROS 노드 미연동")
            return
 
-       # 큐/작업 여부와 무관하게 "긴급정지"는 우선 전송(요청대로 단순)
        self._set_busy_reason("EMERGENCY STOP 요청")
-       self.show_busy_popup("🛑 긴급정지 요청 전송")
-       self.log_t1(f"🛑 [EMERGENCY] 전송: {self.CMD_EMERGENCY_STOP}")
+       self.show_busy_popup("긴급정지 요청 전송")
+       self.log_t1(f"[EMERGENCY] 전송: {self.CMD_EMERGENCY_STOP}")
 
        ok = self.ros_node.send_tube_command_line(self.CMD_EMERGENCY_STOP)
        if not ok:
-           self.log_t1("❌ [EMERGENCY] /tube_main_control 서버 연결 실패")
+           self.log_t1("[EMERGENCY] /tube_main_control 서버 연결 실패")
 
    def on_home_clicked(self):
-       """
-       UI -> main 으로 HOME 1줄 명령 전송
-       포맷: "HOME,NONE,NONE,NONE"
-       """
+
        if self.ros_node is None:
-           self.log_t1("❌ [HOME] ROS 노드 미연동")
+           self.log_t1("[HOME] ROS 노드 미연동")
            return
 
        self._set_busy_reason("HOME 복귀 요청")
-       self.show_busy_popup("🏠 홈 복귀 요청 전송")
-       self.log_t1(f"🏠 [HOME] 전송: {self.CMD_HOME}")
+       self.show_busy_popup("홈 복귀 요청 전송")
+       self.log_t1(f"[HOME] 전송: {self.CMD_HOME}")
 
        ok = self.ros_node.send_tube_command_line(self.CMD_HOME)
        if not ok:
-           self.log_t1("❌ [HOME] /tube_main_control 서버 연결 실패")
-   # =========================
-   # [ADDED: EMERGENCY STOP / HOME] END (2026-01-25)
-   # =========================
+           self.log_t1("[HOME] /tube_main_control 서버 연결 실패")
+
 
 
    def on_tube_clicked(self, checked, tube_id, btn_obj):
        if self.is_item_blocked(tube_id):
            btn_obj.setChecked(False)
-           self.log_t1(f"⛔ [경고] {tube_id} 위치는 선택할 수 없습니다.")
+           self.log_t1(f"[경고] {tube_id} 위치는 선택할 수 없습니다.")
            return
 
 
        mode_id = self.t1_mode_group.checkedId()
 
 
-       # [수정] 경고창 로직 추가
+       # 경고창 로직 추가
        if mode_id == 1 and tube_id in self.inventory: # 입고인데 이미 있음
            btn_obj.setChecked(False)
            QMessageBox.warning(self, "경고", "튜브가 이미 존재합니다.")
@@ -865,7 +800,7 @@ class BioBankApp(QMainWindow):
                else:
                    btn_obj.setChecked(False)
                    self.t1_active_buttons.discard(btn_obj)
-                   self.log_t1("⚠️ [안내] 이동은 2개(sel/dest)만 선택 가능합니다.")
+                   self.log_t1("[안내] 이동은 2개(sel/dest)만 선택 가능합니다.")
            return
 
 
@@ -884,15 +819,14 @@ class BioBankApp(QMainWindow):
    def on_rack_clicked(self, checked, rack_id, btn_obj):
        if self.is_item_blocked(rack_id):
            btn_obj.setChecked(False)
-           self.log_t2(f"⛔ [경고] {rack_id} 렉은 선택할 수 없습니다.")
+           self.log_t2(f"[경고] {rack_id} 렉은 선택할 수 없습니다.")
            return
 
 
        mode_id = self.t2_mode_group.checkedId()
       
-       # [수정] 버튼 선택 시 유효성 검사 로직 개선
        if checked:
-           # 1. 입고 (반드시 빈 곳이어야 함)
+           # 1. 입고
            if mode_id == 1:
                if rack_id in self.inventory:
                    btn_obj.setChecked(False)
@@ -900,7 +834,7 @@ class BioBankApp(QMainWindow):
                    return
 
 
-           # 2. 출고 (반드시 렉이 있어야 함)
+           # 2. 출고
            elif mode_id == 2:
                if rack_id not in self.inventory:
                    btn_obj.setChecked(False)
@@ -908,27 +842,23 @@ class BioBankApp(QMainWindow):
                    return
 
 
-           # 3. 이동 (출발지는 있어야 하고, 목적지는 비어있어야 함)
+           # 3. 이동
            elif mode_id == 3:
-               # 현재 출발지가 선택되어 있는지 확인
                current_source = self.le_t2_selected.text()
 
 
                if not current_source:
-                   # 출발지 선택 단계 -> 렉이 있어야 함
                    if rack_id not in self.inventory:
                        btn_obj.setChecked(False)
                        QMessageBox.warning(self, "경고", "이동할 렉(출발지)이 없습니다.")
                        return
                else:
-                   # 목적지 선택 단계 -> 렉이 없어야 함 (비어있어야 함)
                    if rack_id in self.inventory:
                        btn_obj.setChecked(False)
                        QMessageBox.warning(self, "경고", "목적지에 이미 렉이 있습니다.\n비어있는 위치를 선택해주세요.")
                        return
 
 
-       # --- 이하 기존 선택 처리 로직 ---
        if mode_id == 3:
            if not checked:
                # 체크 해제 로직
@@ -1007,7 +937,7 @@ class BioBankApp(QMainWindow):
                self.log_t1("[경고] 알 수 없는 모드")
                return
        except Exception as e:
-           self.log_t1(f"❌ [parse] {e}")
+           self.log_t1(f"[parse] {e}")
            return
 
 
@@ -1065,7 +995,7 @@ class BioBankApp(QMainWindow):
 
 
        if self.ros_node is None:
-           self.log_t2("❌ [Action] ROS 노드 미연동")
+           self.log_t2("[Action] ROS 노드 미연동")
            return
 
 
@@ -1093,7 +1023,7 @@ class BioBankApp(QMainWindow):
        self.start_blinking(targets)
 
 
-       # [수정] 렉 버튼 선택 상태 초기화
+       # 렉 버튼 선택 상태 초기화
        for btn in list(self.t2_active_buttons):
            btn.setChecked(False)
        self.t2_active_buttons.clear()
@@ -1124,7 +1054,6 @@ class BioBankApp(QMainWindow):
 
 
        title = f"{storage_name}-{rack_idx}"
-       # is_blocked = self.is_item_blocked(title) # blocked 로직 제거
 
 
        if mode == "tube":
@@ -1292,11 +1221,7 @@ class BioBankApp(QMainWindow):
        btn_reset.clicked.connect(self.reset_selection_t1 if is_tube else self.reset_selection_t2)
        vbox.addWidget(btn_reset)
 
-       # =========================
-       # [ADDED: EMERGENCY STOP / HOME] START (2026-01-25)
-       # - 기존 팝업/로그 구조 그대로 재사용
-       # - 버튼은 "튜브/렉 패널" 어디서든 접근 가능하도록 양쪽 패널에 동일하게 추가
-       # =========================
+
        btn_home = QPushButton("HOME")
        btn_home.setCursor(Qt.CursorShape.PointingHandCursor)
        btn_home.clicked.connect(self.on_home_clicked)
@@ -1307,9 +1232,7 @@ class BioBankApp(QMainWindow):
        btn_estop.setStyleSheet("background-color: #FECACA; border: 2px solid #EF4444; color: #7F1D1D; font-weight: bold;")
        btn_estop.clicked.connect(self.on_emergency_stop_clicked)
        vbox.addWidget(btn_estop)
-       # =========================
-       # [ADDED: EMERGENCY STOP / HOME] END (2026-01-25)
-       # =========================
+
 
 
        grp_log = QGroupBox("로그 (History)")

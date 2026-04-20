@@ -1,18 +1,5 @@
-# rack_stations v2.000 2026-01-19
-# [이번 버전에서 수정된 사항]
-# - v2.000 기준 헤더 포맷 통일
-# - 기능별 주석(모듈 역할/시퀀스) 추가
-
-"""[모듈] rack_stations
-
-[역할]
-- 랙/워크벤치 스테이션(approach/target) 좌표 정의 및 생성
-- UI/노드에서 동일 키(A-1 등)로 참조하도록 중앙화
-
-[포인트]
-- build_* 함수가 실제 posx/posj 생성 책임
-- RACK_TARGETS는 유효 키 검증에도 사용
-"""
+# - 랙/워크벤치 스테이션(approach/target) 좌표 정의 및 생성
+# - UI/노드에서 동일 키(A-1 등)로 참조하도록 중앙화
 
 DEFAULT_APPROACH_DY = -100.0
 
@@ -22,7 +9,7 @@ WORKBENCH_APPROACH_DZ = 150.0
 # WORKBENCH 접근: 옆에서 접근(Y -)
 WORKBENCH_APPROACH_DY = -50.0
 
-# ✅ 랙 타겟(teach) - 실제 현장 좌표
+# 랙 타겟(teach) - 실제 현장 좌표
 RACK_TARGETS = {
     "A-1": (216.0, 155.000, 265.000, 90.0, 90.0, 90.0),
     "A-2": (336.0, 155.000, 265.000, 90.0, 90.0, 90.0),
@@ -32,7 +19,7 @@ RACK_TARGETS = {
     "B-3": (819.0, 155.870, 265.000, 90.0, 90.0, 90.0),
 }
 
-# ✅ WORKBENCH target(teach) - 사용자 제공
+# WORKBENCH target(teach) - 사용자 제공
 WORKBENCH_TARGET = (300, -260, 90, 90.0, 90.0, 90.0)
 
 

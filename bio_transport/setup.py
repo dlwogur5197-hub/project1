@@ -1,8 +1,3 @@
-# setup.py v2.010 2026-01-25
-# [이번 버전에서 수정된 사항]
-# - (변수수정) config/*.yaml을 share/<pkg>/config로 설치하도록 data_files에 추가
-# - (정리) 테스트용 basic_bio_action_server 엔트리 제거
-
 import os
 from glob import glob
 from setuptools import find_packages, setup
